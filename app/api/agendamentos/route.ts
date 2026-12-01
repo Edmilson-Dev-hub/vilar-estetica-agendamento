@@ -5,6 +5,13 @@ import { enviarConfirmacao } from '../../lib/email';
 const MAX_PROCEDIMENTOS = 2;
 const FORMATO_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FORMATO_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Letras (com acento), espaço, apóstrofo, hífen e ponto. Começa com letra.
+const FORMATO_NOME = /^[\p{L}][\p{L}' .-]*$/u;
+
+function nomeValido(nome: string) {
+  const letras = nome.match(/\p{L}/gu) ?? [];
+  return FORMATO_NOME.test(nome) && letras.length >= 2;
+}
 
 type Pedido = {
   nome: string;
@@ -115,6 +122,7 @@ function validarPedido(corpo: unknown): Resultado {
     nome.length > 100 || telefone.length > 20 || email.length > 120 || mensagem.length > 500;
   if (grandeDemais) return { erro: 'Algum campo ficou grande demais.' };
 
+  if (!nomeValido(nome)) return { erro: 'Digite um nome válido, só com letras.' };
   if (!FORMATO_EMAIL.test(email)) return { erro: 'E-mail inválido.' };
   if (Number.isNaN(inicio.getTime())) return { erro: 'Escolha um horário.' };
   if (!idsValidos(procedimentos)) return { erro: 'Escolha de 1 a 2 procedimentos.' };

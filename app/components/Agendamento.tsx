@@ -236,6 +236,8 @@ export default function Agendamento() {
                   placeholder="Seu nome"
                   className="w-full bg-[#f5efe6] border border-[#e8ddd0] rounded-xl px-4 py-3 text-sm placeholder:text-[#a89a86] focus:outline-none focus:border-[#b8794f]"
                   maxLength={100}
+                  pattern="[\p{L}][\p{L}' .\-]*"
+                  title="Use só letras, sem números."
                 />
               </div>
               <div>
