@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import Link from 'next/link';
 export default function Sobre() {
   return (
       <section id="sobre" className="scroll-mt-24 min-h-screen flex flex-col lg:flex-row items-center gap-8 lg:gap-16 bg-[#f5efe6] px-6 lg:px-16 py-10">
@@ -48,9 +49,10 @@ export default function Sobre() {
               Atendimento humanizado e individualizado
             </li>
           </ul>
-          <button className="bg-[#b8794f] text-white px-6 py-3 rounded-full font-medium flex items-center gap-2">Saiba mais sobre a Dra.
+          <Link href="/sobre" className="bg-[#b8794f] text-white px-6 py-3 rounded-full font-medium flex items-center gap-2 w-fit">
+            Saiba mais sobre a Dra.
             <span>→</span>
-          </button>
+          </Link>
         </div>
       </section>
   );

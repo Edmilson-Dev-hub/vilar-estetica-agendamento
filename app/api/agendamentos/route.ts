@@ -1,17 +1,12 @@
 import { NextResponse } from 'next/server';
+import { resolve4, resolveMx } from 'node:dns/promises';
 import { supabaseAdmin } from '../../lib/supabaseAdmin';
 import { enviarConfirmacao } from '../../lib/email';
 
 const MAX_PROCEDIMENTOS = 2;
 const FORMATO_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const FORMATO_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-// Letras (com acento), espaço, apóstrofo, hífen e ponto. Começa com letra.
-const FORMATO_NOME = /^[\p{L}][\p{L}' .-]*$/u;
-
-function nomeValido(nome: string) {
-  const letras = nome.match(/\p{L}/gu) ?? [];
-  return FORMATO_NOME.test(nome) && letras.length >= 2;
-}
+// precisa de algo@dominio.extensao, com a extensão só de letras (mínimo 2)
+const FORMATO_EMAIL = /^[^\s@]+@([a-z0-9-]+\.)+[a-z]{2,}$/i;
 
 type Pedido = {
   nome: string;
@@ -91,6 +86,60 @@ async function enviarEmailDeConfirmacao(pedido: Pedido, agendamento: Agendamento
   }
 }
 
+// Telefone brasileiro: DDD + 8 ou 9 dígitos. Devolve formatado, ou null se for inválido.
+function normalizarTelefone(valor: string) {
+  let digitos = valor.replace(/\D/g, '');
+
+  // aceita quem digitou o código do país (+55)
+  if ((digitos.length === 12 || digitos.length === 13) && digitos.startsWith('55')) {
+    digitos = digitos.slice(2);
+  }
+
+  if (digitos.length !== 10 && digitos.length !== 11) return null;
+  if (/^(\d)\1+$/.test(digitos)) return null; // 00000000000, 11111111111...
+  if (!/^[1-9][1-9]/.test(digitos)) return null; // DDD de 11 a 99
+
+  const ddd = digitos.slice(0, 2);
+  if (digitos.length === 11) {
+    if (digitos[2] !== '9') return null; // celular com 9 dígitos começa com 9
+    return `(${ddd}) ${digitos.slice(2, 7)}-${digitos.slice(7)}`;
+  }
+  if (!/[2-9]/.test(digitos[2])) return null;
+  return `(${ddd}) ${digitos.slice(2, 6)}-${digitos.slice(6)}`;
+}
+
+function dominioNaoExiste(erro: unknown) {
+  const codigo = (erro as { code?: string })?.code;
+  return codigo === 'ENOTFOUND' || codigo === 'ENODATA';
+}
+
+function comTempoLimite<T>(promessa: Promise<T>) {
+  return Promise.race([
+    promessa,
+    new Promise<never>((_, rejeitar) => setTimeout(() => rejeitar(new Error('timeout')), 3000)),
+  ]);
+}
+
+// Confere se o domínio do e-mail existe e recebe e-mails (ex.: gmail.com sim, gmial.zzz não).
+// Se a consulta falhar por rede/tempo, não bloqueia o agendamento.
+async function dominioDeEmailExiste(email: string) {
+  const dominio = email.split('@')[1].toLowerCase();
+
+  try {
+    const registros = await comTempoLimite(resolveMx(dominio));
+    if (registros.length > 0) return true;
+  } catch (erro) {
+    if (!dominioNaoExiste(erro)) return true;
+  }
+
+  try {
+    const enderecos = await comTempoLimite(resolve4(dominio));
+    return enderecos.length > 0;
+  } catch (erro) {
+    return !dominioNaoExiste(erro);
+  }
+}
+
 function textoLimpo(valor: unknown) {
   return typeof valor === 'string' ? valor.trim() : '';
 }
@@ -122,15 +171,20 @@ function validarPedido(corpo: unknown): Resultado {
     nome.length > 100 || telefone.length > 20 || email.length > 120 || mensagem.length > 500;
   if (grandeDemais) return { erro: 'Algum campo ficou grande demais.' };
 
-  if (!nomeValido(nome)) return { erro: 'Digite um nome válido, só com letras.' };
   if (!FORMATO_EMAIL.test(email)) return { erro: 'E-mail inválido.' };
+
+  const telefoneFormatado = normalizarTelefone(telefone);
+  if (!telefoneFormatado) {
+    return { erro: 'Telefone inválido. Use o DDD e o número, ex.: (83) 98637-9361.' };
+  }
+
   if (Number.isNaN(inicio.getTime())) return { erro: 'Escolha um horário.' };
   if (!idsValidos(procedimentos)) return { erro: 'Escolha de 1 a 2 procedimentos.' };
 
   return {
     pedido: {
       nome,
-      telefone,
+      telefone: telefoneFormatado,
       email,
       mensagem: mensagem || null,
       inicio: inicio.toISOString(),
@@ -151,6 +205,10 @@ export async function POST(request: Request) {
   if ('erro' in resultado) return recusar(resultado.erro);
 
   const { pedido } = resultado;
+
+  if (!(await dominioDeEmailExiste(pedido.email))) {
+    return recusar('Esse e-mail parece não existir. Confira se digitou corretamente.');
+  }
 
   const { data, error } = await supabaseAdmin.rpc('criar_agendamento', {
     p_nome: pedido.nome,

@@ -37,6 +37,26 @@ function formatarDia(iso: string) {
   });
 }
 
+function formatarTelefone(valor: string) {
+  const d = valor.replace(/\D/g, '').slice(0, 11);
+  if (d.length === 0) return '';
+  if (d.length <= 2) return `(${d}`;
+  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+}
+
+function telefoneValido(valor: string) {
+  const d = valor.replace(/\D/g, '');
+  if (d.length !== 10 && d.length !== 11) return false;
+  if (/^(\d)\1+$/.test(d)) return false;
+  if (!/^[1-9][1-9]/.test(d)) return false;
+  if (d.length === 11 && d[2] !== '9') return false;
+  return true;
+}
+
+const FORMATO_EMAIL = /^[^\s@]+@([a-z0-9-]+\.)+[a-z]{2,}$/i;
+
 function moeda(valor: number) {
   return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
@@ -134,6 +154,16 @@ export default function Agendamento() {
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
+    if (!telefoneValido(form.telefone)) {
+      setResultado({ tipo: 'erro', texto: 'Telefone inválido. Use o DDD e o número, ex.: (83) 98637-9361.' });
+      return;
+    }
+
+    if (!FORMATO_EMAIL.test(form.email.trim())) {
+      setResultado({ tipo: 'erro', texto: 'E-mail inválido. Confira se digitou corretamente.' });
+      return;
+    }
 
     if (!horarioEscolhido) {
       setResultado({ tipo: 'erro', texto: 'Escolha um horário disponível.' });
@@ -236,20 +266,19 @@ export default function Agendamento() {
                   placeholder="Seu nome"
                   className="w-full bg-[#f5efe6] border border-[#e8ddd0] rounded-xl px-4 py-3 text-sm placeholder:text-[#a89a86] focus:outline-none focus:border-[#b8794f]"
                   maxLength={100}
-                  pattern="[\p{L}][\p{L}' .\-]*"
-                  title="Use só letras, sem números."
                 />
               </div>
               <div>
                 <label className="block text-sm text-[#2a1a12] mb-2">Telefone / Whatsapp</label>
                 <input
                 type="tel"
+                inputMode="tel"
                 required
                 value={form.telefone}
-                onChange={(e) => setForm({ ...form, telefone: e.target.value })}
-                placeholder="(83) 986379361"
+                onChange={(e) => setForm({ ...form, telefone: formatarTelefone(e.target.value) })}
+                placeholder="(83) 98637-9361"
                 className="w-full bg-[#f5efe6] border border-[#e8ddd0] rounded-xl px-4 py-3 text-sm placeholder:text-[#a89a86] focus:outline-none focus:border-[#b8794f]"
-                maxLength={20}
+                maxLength={15}
                 />
               </div>
               <div className="sm:col-span-2">
