@@ -5,7 +5,6 @@ import { enviarConfirmacao } from '../../lib/email';
 
 const MAX_PROCEDIMENTOS = 2;
 const FORMATO_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// precisa de algo@dominio.extensao, com a extensão só de letras (mínimo 2)
 const FORMATO_EMAIL = /^[^\s@]+@([a-z0-9-]+\.)+[a-z]{2,}$/i;
 
 type Pedido = {
@@ -26,12 +25,10 @@ function recusar(mensagem: string) {
 type ErroBanco = { code?: string; message?: string };
 
 function respostaDeErro(erro: ErroBanco) {
-  // P0001: uma das regras escritas na função (horário no passado, fora do expediente...)
   if (erro.code === 'P0001') {
     return NextResponse.json({ erro: erro.message ?? 'Pedido inválido.' }, { status: 400 });
   }
 
-  // 23P01: a regra anti-sobreposição do banco (horário já ocupado)
   if (erro.code === '23P01') {
     return NextResponse.json(
       { erro: 'Esse horário acabou de ser ocupado. Escolha outro.' },
@@ -78,7 +75,7 @@ async function enviarEmailDeConfirmacao(pedido: Pedido, agendamento: Agendamento
       valorTotal: Number(agendamento.valor),
     });
   } catch (erro) {
-    // O agendamento já está salvo: se o e-mail falhar, só registramos no log.
+  
     console.error(
       'Erro ao enviar e-mail de confirmação:',
       erro instanceof Error ? erro.message : erro
@@ -86,22 +83,20 @@ async function enviarEmailDeConfirmacao(pedido: Pedido, agendamento: Agendamento
   }
 }
 
-// Telefone brasileiro: DDD + 8 ou 9 dígitos. Devolve formatado, ou null se for inválido.
 function normalizarTelefone(valor: string) {
   let digitos = valor.replace(/\D/g, '');
 
-  // aceita quem digitou o código do país (+55)
   if ((digitos.length === 12 || digitos.length === 13) && digitos.startsWith('55')) {
     digitos = digitos.slice(2);
   }
 
   if (digitos.length !== 10 && digitos.length !== 11) return null;
-  if (/^(\d)\1+$/.test(digitos)) return null; // 00000000000, 11111111111...
-  if (!/^[1-9][1-9]/.test(digitos)) return null; // DDD de 11 a 99
+  if (/^(\d)\1+$/.test(digitos)) return null; 
+  if (!/^[1-9][1-9]/.test(digitos)) return null; 
 
   const ddd = digitos.slice(0, 2);
   if (digitos.length === 11) {
-    if (digitos[2] !== '9') return null; // celular com 9 dígitos começa com 9
+    if (digitos[2] !== '9') return null; 
     return `(${ddd}) ${digitos.slice(2, 7)}-${digitos.slice(7)}`;
   }
   if (!/[2-9]/.test(digitos[2])) return null;
@@ -120,8 +115,6 @@ function comTempoLimite<T>(promessa: Promise<T>) {
   ]);
 }
 
-// Confere se o domínio do e-mail existe e recebe e-mails (ex.: gmail.com sim, gmial.zzz não).
-// Se a consulta falhar por rede/tempo, não bloqueia o agendamento.
 async function dominioDeEmailExiste(email: string) {
   const dominio = email.split('@')[1].toLowerCase();
 
@@ -147,7 +140,7 @@ function textoLimpo(valor: unknown) {
 function lerIds(valor: unknown) {
   if (!Array.isArray(valor)) return [];
   const ids = valor.filter((id): id is string => typeof id === 'string');
-  return [...new Set(ids)]; // remove repetidos
+  return [...new Set(ids)];
 }
 
 function idsValidos(ids: string[]) {

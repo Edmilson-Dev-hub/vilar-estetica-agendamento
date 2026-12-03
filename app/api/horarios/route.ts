@@ -4,12 +4,12 @@ import { supabaseAdmin } from '../../lib/supabaseAdmin';
 const BLOCO_MINUTOS = 30;
 const MAX_PROCEDIMENTOS = 2;
 const MINUTO = 60 * 1000;
-const FUSO = '-03:00'; // João Pessoa fica em UTC-3 o ano todo (sem horário de verão)
+const FUSO = '-03:00'; 
 const FORMATO_DATA = /^\d{4}-\d{2}-\d{2}$/;
 const FORMATO_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DIA = 24 * 60 * MINUTO;
 
-type Intervalo = { inicio: number; fim: number }; // em milissegundos
+type Intervalo = { inicio: number; fim: number }; 
 
 function recusar(mensagem: string) {
   return NextResponse.json({ erro: mensagem }, { status: 400 });
@@ -22,15 +22,13 @@ function soma(numeros: number[]) {
 function dataValida(data: string) {
   if (!FORMATO_DATA.test(data)) return false;
 
-  // O JavaScript "empurra" datas que não existem (31/02 vira 03/03),
-  // então convertemos e comparamos de volta com o que veio.
   const referencia = new Date(`${data}T12:00:00Z`);
   return !Number.isNaN(referencia.getTime()) && referencia.toISOString().slice(0, 10) === data;
 }
 
 function lerIds(texto: string) {
   const ids = texto.split(',').filter(Boolean);
-  return [...new Set(ids)]; // remove repetidos
+  return [...new Set(ids)]; 
 }
 
 function idsValidos(ids: string[]) {
@@ -39,18 +37,15 @@ function idsValidos(ids: string[]) {
 }
 
 function diaDaSemana(data: string) {
-  // 0 = domingo ... 6 = sábado, o mesmo padrão da tabela horario_funcionamento
   return new Date(`${data}T12:00:00Z`).getUTCDay();
 }
 
 function paraMinutos(hora: string) {
-  // '09:30:00' vira 570 (minutos desde a meia-noite)
   const [horas, minutos] = hora.split(':').map(Number);
   return horas * 60 + minutos;
 }
 
 function rotulo(minutos: number) {
-  // 570 vira '09:30'
   const horas = String(Math.floor(minutos / 60)).padStart(2, '0');
   const resto = String(minutos % 60).padStart(2, '0');
   return `${horas}:${resto}`;
